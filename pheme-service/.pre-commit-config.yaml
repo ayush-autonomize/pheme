@@ -1,0 +1,249 @@
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+
+default_language_version:
+  python: python3.9
+
+default_stages: [commit, push]
+fail_fast: false
+
+repos:
+  # Basic file checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^.*\.(md|rst)$
+      - id: end-of-file-fixer
+        exclude: ^.*\.(jpg|png|gif|bmp|svg|ico)$
+      - id: check-yaml
+        args: [--unsafe]
+      - id: check-json
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: no-commit-to-branch
+        args: ["--branch", "main", "--branch", "master"]
+        stages: [commit]
+
+  # Python specific checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: debug-statements
+      - id: check-builtin-literals
+      - id: check-docstring-first
+      - id: check-ast
+      - id: name-tests-test
+        args: ["--pytest-test-first"]
+        exclude: ^tests/fixtures/
+
+  # Ruff - Fast Python linter and formatter
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.1.9
+    hooks:
+      # Run the linter
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+        types_or: [python, pyi, jupyter]
+      # Run the formatter
+      - id: ruff-format
+        types_or: [python, pyi, jupyter]
+
+  # Security checks
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.6
+    hooks:
+      - id: bandit
+        args: [-c, pyproject.toml, --severity-level, medium]
+        exclude: ^tests/
+        additional_dependencies: ["bandit[toml]"]
+
+  # Check for common security issues
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.4.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        exclude: |
+          (?x)^(
+            .*\.lock|
+            .*\.lockb|
+            package-lock\.json|
+            .*\.min\.js|
+            .*\.min\.css
+          )$
+
+  # SQL formatter
+  - repo: https://github.com/sqlfluff/sqlfluff
+    rev: 3.0.0a5
+    hooks:
+      - id: sqlfluff-lint
+        files: \.(sql|jinja|j2)$
+        args: [--dialect, postgres]
+      - id: sqlfluff-fix
+        files: \.(sql|jinja|j2)$
+        args: [--dialect, postgres]
+
+  # YAML formatter
+  - repo: https://github.com/pre-commit/mirrors-prettier
+    rev: v3.1.0
+    hooks:
+      - id: prettier
+        types_or: [yaml, json, markdown, html, css, javascript]
+        exclude: |
+          (?x)^(
+            .*\.min\.js|
+            .*\.min\.css|
+            static/vendor/
+          )$
+
+  # Dockerfile linting
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.12.0
+    hooks:
+      - id: hadolint-docker
+        args: [--ignore, DL3008, --ignore, DL3009]
+
+  # Python imports sorting (handled by ruff, but keeping for compatibility)
+  # - repo: https://github.com/PyCQA/isort
+  #   rev: 5.13.2
+  #   hooks:
+  #     - id: isort
+  #       args: ["--profile", "black", "--line-length", "100"]
+
+  # Type checking with mypy
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v1.8.0
+    hooks:
+      - id: mypy
+        args: [--config-file, pyproject.toml]
+        additional_dependencies:
+          - pydantic>=2.5.0
+          - sqlalchemy>=2.0.23
+          - types-redis
+          - types-requests
+          - types-python-jose
+          - types-passlib
+        exclude: ^(tests/|alembic/)
+        pass_filenames: false
+
+  # Documentation checks
+  - repo: https://github.com/pycqa/pydocstyle
+    rev: 6.3.0
+    hooks:
+      - id: pydocstyle
+        args: [--convention=google]
+        exclude: ^(tests/|alembic/|migrations/)
+        additional_dependencies: [tomli]
+
+  # Spell checking
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.2.6
+    hooks:
+      - id: codespell
+        args: [
+          --skip="*.lock,*.lockb,package-lock.json,*.min.js,*.min.css,htmlcov",
+          --ignore-words-list="hace,aci,nam",
+        ]
+        exclude: |
+          (?x)^(
+            .*\.svg|
+            .*\.lock|
+            .*\.lockb|
+            package-lock\.json
+          )$
+
+  # License header check
+  - repo: https://github.com/Lucas-C/pre-commit-hooks
+    rev: v1.5.4
+    hooks:
+      - id: insert-license
+        name: Add license header (Python)
+        files: \.py$
+        exclude: ^(alembic/|__pycache__/)
+        args:
+          - --license-filepath
+          - .license-header.txt
+          - --comment-style
+          - "#"
+        stages: [commit]
+
+  # Shell script checks
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.9.0.6
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
+
+  # Commit message linting
+  - repo: https://github.com/commitizen-tools/commitizen
+    rev: v3.13.0
+    hooks:
+      - id: commitizen
+        stages: [commit-msg]
+
+  # Local custom hooks
+  - repo: local
+    hooks:
+      # Check for print statements (ruff handles this, but extra safety)
+      - id: no-print-statements
+        name: No print statements
+        entry: '(?<!def )print\('
+        language: pygrep
+        types: [python]
+        exclude: ^(tests/|scripts/|examples/)
+
+      # Check for TODO comments that need addressing
+      - id: check-todos
+        name: Check TODO format
+        entry: 'TODO(?![\(\[])'
+        language: pygrep
+        types: [python]
+        pass_filenames: true
+
+      # Ensure no credentials in code
+      - id: no-credentials
+        name: No hardcoded credentials
+        entry: '(api_key|secret_key|password|token)\s*=\s*["\'][^"\']+["\']'
+        language: pygrep
+        types: [python]
+        exclude: ^(\.env\.example|tests/|examples/)
+
+      # Check Python version compatibility
+      - id: python-version-check
+        name: Check Python 3.9+ syntax
+        entry: bash -c 'python -m py_compile "$@"'
+        language: system
+        types: [python]
+        pass_filenames: true
+
+      # Run tests before commit (optional, can be slow)
+      # - id: pytest-check
+      #   name: Run tests
+      #   entry: uv run pytest tests/unit -x --tb=short -q
+      #   language: system
+      #   types: [python]
+      #   pass_filenames: false
+      #   stages: [push]
+
+ci:
+  # Run pre-commit in CI/CD
+  autofix_commit_msg: |
+    [pre-commit.ci] auto fixes from hooks
+
+    for more information, see https://pre-commit.ci
+  autofix_prs: true
+  autoupdate_branch: ""
+  autoupdate_commit_msg: "[pre-commit.ci] pre-commit autoupdate"
+  autoupdate_schedule: weekly
+  skip: [no-commit-to-branch, mypy]  # Skip these in CI
+  submodules: false
