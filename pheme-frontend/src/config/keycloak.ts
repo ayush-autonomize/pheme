@@ -13,9 +13,9 @@ export const keycloak = new Keycloak(keycloakConfig)
 // Keycloak initialization options
 export const keycloakInitOptions = {
   onLoad: 'check-sso' as const,
-  silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html',
+  //silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html',
   checkLoginIframe: false,
-  pkceMethod: 'S256' as const,
+  //pkceMethod: 'S256' as const,
 }
 
 export default keycloak

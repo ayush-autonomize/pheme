@@ -21,6 +21,7 @@ function App() {
   const { isInitialized, isAuthenticated } = useAppSelector((state) => state.auth)
 
   useEffect(() => {
+    console.log('Initializing authentication...')
     dispatch(initializeAuth())
   }, [dispatch])
 

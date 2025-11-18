@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit'
 import keycloak, { keycloakInitOptions } from '../../config/keycloak'
 import { apiClient } from '../../services/api'
 
+let keycloakInitialized = false
 export interface User {
   id: number
   keycloak_user_id: string
@@ -36,26 +37,46 @@ export const initializeAuth = createAsyncThunk(
   'auth/initializeAuth',
   async (_, { rejectWithValue }) => {
     try {
-      const authenticated = await keycloak.init(keycloakInitOptions)
-      
-      if (authenticated) {
-        // Set token in API client
-        if (keycloak.token) {
-          apiClient.defaults.headers.common['Authorization'] = `Bearer ${keycloak.token}`
-        }
-        
-        // Get user info from backend
-        const response = await apiClient.get('/api/v1/auth/me')
-        
-        // Set up token refresh
-        setupTokenRefresh()
-        
-        return {
-          isAuthenticated: true,
-          user: response.data,
-          token: keycloak.token,
+      // 👇 only init once
+      if (!keycloakInitialized) {
+        console.log('Keycloak not initialized, initializing now...')
+        const authenticated = await keycloak.init(keycloakInitOptions)
+        console.log('Keycloak initialized:', authenticated)
+        keycloakInitialized = true
+
+        if (authenticated) {
+          if (keycloak.token) {
+            apiClient.defaults.headers.common['Authorization'] = `Bearer ${keycloak.token}`
+          }
+
+          const response = await apiClient.get('/api/v1/auth/me')
+          setupTokenRefresh()
+
+          return {
+            isAuthenticated: true,
+            user: response.data,
+            token: keycloak.token || null,
+          }
+        } else {
+          return {
+            isAuthenticated: false,
+            user: null,
+            token: null,
+          }
         }
       } else {
+        // already initialized – just reuse status/token
+        if (keycloak.authenticated && keycloak.token) {
+          apiClient.defaults.headers.common['Authorization'] = `Bearer ${keycloak.token}`
+          const response = await apiClient.get('/api/v1/auth/me')
+
+          return {
+            isAuthenticated: true,
+            user: response.data,
+            token: keycloak.token || null,
+          }
+        }
+
         return {
           isAuthenticated: false,
           user: null,
@@ -68,6 +89,7 @@ export const initializeAuth = createAsyncThunk(
     }
   }
 )
+
 
 // Login action
 export const login = createAsyncThunk(
@@ -105,7 +127,7 @@ export const refreshToken = createAsyncThunk(
         apiClient.defaults.headers.common['Authorization'] = `Bearer ${keycloak.token}`
         return { token: keycloak.token }
       }
-      return { token: keycloak.token }
+      return { token: keycloak.token || null }
     } catch (error: any) {
       console.error('Token refresh failed:', error)
       return rejectWithValue('Token refresh failed')
