@@ -144,3 +144,6 @@ def require_role(*required_roles: str):
 require_admin = require_role("admin")
 require_support_agent = require_role("admin", "support_agent")
 require_any_role = require_role("admin", "support_agent", "viewer")
+
+# Aliases for backward compatibility
+get_current_user = get_current_active_user

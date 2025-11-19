@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from app.core.config import settings
 from app.api.api_v1.api import api_router
-from app.core.database import engine
+from app.core.database import init_db, close_db
 from app.db import models
 
 # Metrics
@@ -23,11 +23,24 @@ logger = structlog.get_logger()
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting Pheme Service")
-    # Create database tables
-    models.Base.metadata.create_all(bind=engine)
+    # Initialize database tables
+    try:
+        await init_db()
+        logger.info("Database tables initialized successfully")
+    except Exception as e:
+        logger.error("Failed to initialize database tables", error=str(e))
+        # Log error but don't fail startup, tables might already exist
+    
     yield
+    
     # Shutdown
     logger.info("Shutting down Pheme Service")
+    # Clean up database connections
+    try:
+        await close_db()
+        logger.info("Database connections closed")
+    except Exception as e:
+        logger.error("Error closing database connections", error=str(e))
 
 
 app = FastAPI(
